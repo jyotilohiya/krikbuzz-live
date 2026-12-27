@@ -29,10 +29,6 @@ function withTimeout(promise, ms = 5000) {
   ]);
 }
 
-/**
- * Generates one concise AI commentary line using ONLY the provided delivery data.
- * Never throws; returns null on failure so the caller keeps the fallback commentary.
- */
 async function generateBallCommentary(ball) {
   const ai = getGeminiClient();
   if (!ai) return null;
@@ -135,9 +131,6 @@ async function moderateChatMessage(text) {
   }
 }
 
-/**
- * Builds grounded match context directly from SQLite Match and Ball tables.
- */
 function buildGroundedMatchContext(matchId) {
   const match = Match.findByMatchId(matchId);
   if (!match) return null;

@@ -24,6 +24,7 @@ let app;
 let hooks;
 
 beforeAll(async () => {
+  process.env.DATABASE_MODE = 'local';
   process.env.JWT_SECRET = 'test_jwt_secret_for_vitest';
   process.env.ADMIN_EMAIL = 'admin@krikbuzz.test';
   process.env.ADMIN_PASSWORD = 'AdminPassword123!';
@@ -80,10 +81,14 @@ async function loginAdmin() {
 }
 
 describe('Health & Authentication', () => {
-  it('GET /api/health returns status ok', async () => {
+  it('GET /api/health and /api/health/db return ok', async () => {
     const res = await request(app).get('/api/health');
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ status: 'ok' });
+
+    const dbRes = await request(app).get('/api/health/db');
+    expect(dbRes.status).toBe(200);
+    expect(dbRes.body).toEqual({ ok: true, mode: 'local' });
   });
 
   it('signs up a fan and forces role=fan', async () => {
@@ -354,18 +359,18 @@ describe('Ask the Match (Database-Grounded AI)', () => {
 describe('SQLite File Auto-Creation', () => {
   it('automatically creates the SQLite file on disk when initialized with a file path', async () => {
     closeDB();
-    const tempFile = path.join(__dirname, '..', 'data', 'test-auto-create.sqlite');
-    if (fs.existsSync(tempFile)) fs.unlinkSync(tempFile);
-
-    initDB(tempFile);
-    expect(fs.existsSync(tempFile)).toBe(true);
-
-    closeDB();
-    if (fs.existsSync(tempFile)) fs.unlinkSync(tempFile);
-    if (fs.existsSync(`${tempFile}-wal`)) fs.unlinkSync(`${tempFile}-wal`);
-    if (fs.existsSync(`${tempFile}-shm`)) fs.unlinkSync(`${tempFile}-shm`);
-
-    // Restore in-memory DB for any subsequent hooks
-    initDB(':memory:');
+    const tempFile = path.join(__dirname, '..', 'data', `test-sqlite-${Date.now()}.sqlite`);
+    try {
+      initDB(tempFile);
+      expect(fs.existsSync(tempFile)).toBe(true);
+    } finally {
+      closeDB();
+      for (const suffix of ['', '-wal', '-shm']) {
+        try {
+          if (fs.existsSync(`${tempFile}${suffix}`)) fs.unlinkSync(`${tempFile}${suffix}`);
+        } catch {}
+      }
+      initDB(':memory:');
+    }
   });
 });

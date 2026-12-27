@@ -77,9 +77,6 @@ const Match = {
     return this.findByMatchId(data.matchId);
   },
 
-  /**
-   * Atomically increments and returns the next sequenceCounter for a match.
-   */
   incrementSequenceCounter(matchId) {
     const db = getDB();
     const now = new Date().toISOString();

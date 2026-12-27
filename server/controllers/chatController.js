@@ -34,12 +34,12 @@ function resetRateLimitForTests() {
 async function getChatMessages(req, res) {
   try {
     const { id: matchId } = req.params;
-    const match = Match.findByMatchId(matchId);
+    const match = await Match.findByMatchId(matchId);
     if (!match) {
       return res.status(404).json({ error: `Match "${matchId}" not found.` });
     }
 
-    const messages = Chat.findRecent(matchId, 50);
+    const messages = await Chat.findRecent(matchId, 50);
     return res.status(200).json({ messages });
   } catch (err) {
     return res.status(500).json({ error: 'Failed to load chat messages.' });
@@ -64,7 +64,7 @@ async function postChatMessage(req, res) {
       return res.status(400).json({ error: 'Message cannot exceed 400 characters.' });
     }
 
-    const match = Match.findByMatchId(matchId);
+    const match = await Match.findByMatchId(matchId);
     if (!match) {
       return res.status(404).json({ error: `Match "${matchId}" not found.` });
     }
@@ -83,7 +83,7 @@ async function postChatMessage(req, res) {
       });
     }
 
-    const formatted = Chat.create({
+    const formatted = await Chat.create({
       userId: req.user.id,
       matchId,
       text: cleanText,

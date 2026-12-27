@@ -22,7 +22,7 @@ async function protect(req, res, next) {
     }
 
     const decoded = jwt.verify(token, getJwtSecret());
-    const user = User.findById(decoded.id);
+    const user = await User.findById(decoded.id);
     if (!user) {
       return res.status(401).json({ error: 'User no longer exists.' });
     }

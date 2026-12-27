@@ -7,7 +7,7 @@ const DEFAULT_DB_PATH = path.join(__dirname, '..', 'data', 'krikbuzz.sqlite');
 let dbInstance = null;
 
 /**
- * Initializes the SQLite database using better-sqlite3.
+ * Initializes the local SQLite database using better-sqlite3.
  * Automatically creates the `server/data/` directory and all required tables/indexes.
  * @param {string} [customPath] Optional path (e.g. ':memory:' for automated tests)
  */
@@ -129,6 +129,16 @@ function getDB() {
   return dbInstance;
 }
 
+function checkDBHealth() {
+  try {
+    const db = getDB();
+    db.prepare('SELECT 1').get();
+    return { ok: true, mode: 'local' };
+  } catch (err) {
+    return { ok: false, mode: 'local', error: err.message };
+  }
+}
+
 function closeDB() {
   if (dbInstance) {
     dbInstance.close();
@@ -151,6 +161,7 @@ module.exports = {
   DEFAULT_DB_PATH,
   initDB,
   getDB,
+  checkDBHealth,
   closeDB,
   resetAllTables,
 };

@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const authRoutes = require('./routes/authRoutes');
 const createMatchRouter = require('./routes/matchRoutes');
+const { checkDBHealth } = require('./config/db');
 
 function createApp(getSimulatorHooks) {
   const app = express();
@@ -14,7 +15,6 @@ function createApp(getSimulatorHooks) {
   app.use(
     cors({
       origin(origin, callback) {
-        // Allow requests with no origin (curl, mobile apps, tests) or matching origins
         if (!origin || allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
           return callback(null, true);
         }
@@ -30,15 +30,18 @@ function createApp(getSimulatorHooks) {
     res.status(200).json({ status: 'ok' });
   });
 
+  app.get('/api/health/db', async (req, res) => {
+    const health = await checkDBHealth();
+    res.status(health.ok ? 200 : 503).json(health);
+  });
+
   app.use('/api/auth', authRoutes);
   app.use('/api/matches', createMatchRouter(getSimulatorHooks));
 
-  // Global 404 handler for unknown API routes
   app.use((req, res) => {
     res.status(404).json({ error: 'API route not found.' });
   });
 
-  // Global error handler
   app.use((err, req, res, next) => {
     console.error('Unhandled error:', err);
     res.status(500).json({ error: 'Internal server error.' });

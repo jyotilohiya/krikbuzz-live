@@ -115,7 +115,7 @@ function buildFallbackCommentary(ball) {
 }
 
 /**
- * Ensures the always-running demo match exists in SQLite.
+ * Ensures the always-running demo match exists in local SQLite.
  */
 async function ensureDemoMatch() {
   let match = Match.findByMatchId(DEMO_MATCH_ID);
@@ -161,7 +161,7 @@ async function scoreOverPredictions(matchId, innings, completedOver, cycleNumber
 }
 
 /**
- * Generates and persists one ball atomically inside a SQLite transaction.
+ * Generates and persists one ball atomically inside a better-sqlite3 transaction.
  */
 async function generateNextBall(matchId = DEMO_MATCH_ID, hooks = {}) {
   const db = getDB();
@@ -219,7 +219,6 @@ async function generateNextBall(matchId = DEMO_MATCH_ID, hooks = {}) {
   const ballInOver = outcome.isLegal ? ((newLegalBalls - 1) % 6) + 1 : match.legalBalls % 6;
   const totalRuns = outcome.runs + outcome.extras;
 
-  // Atomic SQLite transaction: increment sequenceCounter, insert Ball, update Match scoreboard
   const txResult = db.transaction(() => {
     const seq = Match.incrementSequenceCounter(matchId);
 
@@ -295,17 +294,14 @@ async function generateNextBall(matchId = DEMO_MATCH_ID, hooks = {}) {
 
   const { ballDoc, updatedMatch, scoreboard } = txResult;
 
-  // Broadcast immediately without waiting for AI commentary
   if (hooks.onBallCreated) {
     hooks.onBallCreated(ballDoc);
   }
 
-  // Trigger async AI commentary without blocking live feed
   if (hooks.onCommentaryNeeded) {
     hooks.onCommentaryNeeded(ballDoc);
   }
 
-  // Score predictions when an over completes on a legal delivery
   if (outcome.isLegal && scoreboard.legalBalls > 0 && scoreboard.legalBalls % 6 === 0) {
     const scored = await scoreOverPredictions(
       matchId,

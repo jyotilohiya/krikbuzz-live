@@ -20,6 +20,11 @@ function formatUserResponse(user) {
   };
 }
 
+function isUniqueConstraintError(err) {
+  const msg = String(err?.message || '');
+  return err?.code === 'SQLITE_CONSTRAINT_UNIQUE' || msg.includes('UNIQUE constraint failed');
+}
+
 /**
  * POST /api/auth/signup
  * Public registration always assigns the 'fan' role regardless of request body.
@@ -41,17 +46,17 @@ async function signup(req, res) {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    const existing = User.findByEmail(normalizedEmail);
+    const existing = await User.findByEmail(normalizedEmail);
     if (existing) {
       return res.status(409).json({ error: 'An account with this email already exists.' });
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
-    const user = User.create({
+    const user = await User.create({
       name: name.trim(),
       email: normalizedEmail,
       passwordHash,
-      role: 'fan', // Strictly enforced on backend; public signup can never create admins
+      role: 'fan',
     });
 
     const token = signToken(user);
@@ -60,7 +65,7 @@ async function signup(req, res) {
       user: formatUserResponse(user),
     });
   } catch (err) {
-    if (err.code === 'SQLITE_CONSTRAINT_UNIQUE') {
+    if (isUniqueConstraintError(err)) {
       return res.status(409).json({ error: 'An account with this email already exists.' });
     }
     return res.status(500).json({ error: 'Registration failed. Please try again.' });
@@ -79,7 +84,7 @@ async function login(req, res) {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    const user = User.findByEmail(normalizedEmail);
+    const user = await User.findByEmail(normalizedEmail);
     if (!user) {
       return res.status(401).json({ error: 'Invalid email or password.' });
     }

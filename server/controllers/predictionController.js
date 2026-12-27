@@ -4,6 +4,11 @@ const Prediction = require('../models/Prediction');
 
 const VALID_BUCKETS = ['0-5', '6-10', '11+'];
 
+function isUniqueConstraintError(err) {
+  const msg = String(err?.message || '');
+  return err?.code === 'SQLITE_CONSTRAINT_UNIQUE' || msg.includes('UNIQUE constraint failed');
+}
+
 /**
  * POST /api/matches/:id/predictions
  * Submits a fan's runs-in-over prediction before the over begins.
@@ -28,7 +33,7 @@ async function submitPrediction(req, res) {
       });
     }
 
-    const match = Match.findByMatchId(matchId);
+    const match = await Match.findByMatchId(matchId);
     if (!match) {
       return res.status(404).json({ error: `Match "${matchId}" not found.` });
     }
@@ -46,7 +51,7 @@ async function submitPrediction(req, res) {
       return res.status(400).json({ error: 'Predictions for a completed innings are locked.' });
     }
 
-    const overAlreadyStarted = Ball.existsInOver(
+    const overAlreadyStarted = await Ball.existsInOver(
       matchId,
       match.cycleNumber,
       inningsNum,
@@ -59,7 +64,7 @@ async function submitPrediction(req, res) {
       });
     }
 
-    const existing = Prediction.findOne({
+    const existing = await Prediction.findOne({
       userId: req.user.id,
       matchId,
       innings: inningsNum,
@@ -72,7 +77,7 @@ async function submitPrediction(req, res) {
       });
     }
 
-    const prediction = Prediction.create({
+    const prediction = await Prediction.create({
       userId: req.user.id,
       matchId,
       cycleNumber: match.cycleNumber,
@@ -83,7 +88,7 @@ async function submitPrediction(req, res) {
 
     return res.status(201).json({ prediction });
   } catch (err) {
-    if (err.code === 'SQLITE_CONSTRAINT_UNIQUE') {
+    if (isUniqueConstraintError(err)) {
       return res.status(409).json({
         error: 'You have already submitted a prediction for this innings and over.',
       });
@@ -99,7 +104,7 @@ async function submitPrediction(req, res) {
 async function getMyPredictions(req, res) {
   try {
     const { id: matchId } = req.params;
-    const predictions = Prediction.findByUserAndMatch(req.user.id, matchId);
+    const predictions = await Prediction.findByUserAndMatch(req.user.id, matchId);
     return res.status(200).json({ predictions });
   } catch (err) {
     return res.status(500).json({ error: 'Failed to load predictions.' });
@@ -114,12 +119,12 @@ async function getLeaderboard(req, res) {
   try {
     const { id: matchId } = req.params;
 
-    const match = Match.findByMatchId(matchId);
+    const match = await Match.findByMatchId(matchId);
     if (!match) {
       return res.status(404).json({ error: `Match "${matchId}" not found.` });
     }
 
-    const leaderboard = Prediction.getLeaderboard(matchId);
+    const leaderboard = await Prediction.getLeaderboard(matchId);
     return res.status(200).json({ leaderboard });
   } catch (err) {
     return res.status(500).json({ error: 'Failed to load leaderboard.' });

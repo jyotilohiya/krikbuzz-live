@@ -5,11 +5,7 @@ let ioInstance = null;
 
 /**
  * Initializes the Socket.IO server on path `/ws`.
- * Implements a zero-gap, deduplicated replay-to-live subscription strategy:
- *   1. Subscribe to live room + buffer incoming live balls first.
- *   2. Query SQLite for missed balls with seq > since in ascending order.
- *   3. Emit replayed balls first, then flush buffered live balls (deduplicated by seq).
- *   4. Switch socket to direct live delivery.
+ * Implements a zero-gap, deduplicated replay-to-live subscription strategy.
  */
 function initSocketHub(httpServer, corsOrigin) {
   const io = new Server(httpServer, {

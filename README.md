@@ -1,12 +1,12 @@
 # Krikbuzz Live — AI-Powered Real-Time Cricket Match Centre
 
-Krikbuzz Live is a mobile-first, full-stack live cricket match centre built with React, Node.js, Express, Socket.IO, SQLite (`better-sqlite3`), and Google Gemini AI. It runs with **zero external database setup**—the backend automatically creates `server/data/krikbuzz.sqlite` and all required tables on startup.
+Krikbuzz Live is a mobile-first, full-stack live cricket match centre built with React, Node.js, Express, Socket.IO, local SQLite (`better-sqlite3`), and Google Gemini AI. It runs with **zero external database setup**—the backend automatically creates `server/data/krikbuzz.sqlite` and all required tables on startup.
 
 ---
 
 ## Features
 
-- **Zero-Config Embedded SQLite Database**: Automatically creates `server/data/krikbuzz.sqlite` and initializes all tables (`users`, `matches`, `balls`, `predictions`, `chats`) with WAL mode and foreign keys on startup.
+- **Zero-Config Local SQLite Database**: Automatically creates `server/data/krikbuzz.sqlite` and initializes all 5 tables (`users`, `matches`, `balls`, `predictions`, `chats`) with WAL mode and foreign keys on startup.
 - **Always-Running Demo Match (`demo`)**: Generates realistic cricket deliveries every 3 seconds on the backend, independent of browser connections, with automatic innings transitions and cycle resets.
 - **Real-Time Scoreboard & Commentary**: Automatic ball-by-ball updates via Socket.IO (`/ws?matchId=demo&since=0`) with cricket-accurate scoring (extras, wides, no-balls, legal ball count, overs notation like `5.3`, and run rate).
 - **Zero-Gap Reconnect Replay**: Reconnecting clients send their last `seq` and receive all missed deliveries in ascending order before seamlessly transitioning to live broadcasts without duplicates.
@@ -22,66 +22,26 @@ Krikbuzz Live is a mobile-first, full-stack live cricket match centre built with
 
 - **Frontend**: React 18, Vite, Tailwind CSS v4, React Router v7, Socket.IO Client, Lucide React
 - **Backend**: Node.js, Express, Socket.IO, `better-sqlite3`, JWT, bcryptjs
-- **Database**: SQLite (`server/data/krikbuzz.sqlite`, auto-created)
+- **Database**: Local SQLite (`server/data/krikbuzz.sqlite`, auto-created)
 - **AI**: Google Gemini API (`@google/genai`) with safe local fallback
 - **Testing**: Vitest, Supertest, Socket.IO Client (in-memory SQLite `:memory:`)
 
 ---
 
-## Folder Structure
-
-```text
-krikbuzz-live/
-├── client/
-│   ├── src/
-│   │   ├── components/       # Navbar, ProtectedRoute
-│   │   ├── context/          # AuthContext, LiveMatchContext
-│   │   ├── pages/            # Home, LiveMatch, Predictions, Leaderboard, Chat, AskMatch, Login, Signup
-│   │   ├── services/         # Fetch API wrapper
-│   │   ├── utils/            # Cricket formatting & live scoreboard helpers
-│   │   ├── App.jsx
-│   │   └── main.jsx
-│   ├── .env.example
-│   ├── vercel.json
-│   └── package.json
-├── server/
-│   ├── config/               # SQLite initialization & schema (db.js)
-│   ├── controllers/          # Auth, Match, Prediction, Chat, Ask controllers
-│   ├── data/                 # Auto-created SQLite database directory (krikbuzz.sqlite)
-│   ├── middleware/           # JWT protect & adminOnly
-│   ├── models/               # SQLite data access models (User, Match, Ball, Prediction, Chat)
-│   ├── routes/               # Express API routers
-│   ├── services/             # Google Gemini AI service (commentary, moderation, Ask)
-│   ├── simulator/            # Continuous ball simulator & scoring hooks
-│   ├── sockets/              # Socket.IO `/ws` hub & replay buffer
-│   ├── tests/                # Vitest suite & 50-client WebSocket load test
-│   ├── utils/                # Cricket math & admin seeder
-│   ├── app.js
-│   ├── server.js
-│   ├── vitest.config.js
-│   └── .env.example
-├── ARCHITECTURE.md
-├── README.md
-├── render.yaml
-└── .gitignore
-```
-
----
-
-## Quick Start (No Database Setup Required)
+## Quick Start (Windows PowerShell)
 
 ### 1. Start the Backend
-```bash
+```powershell
 cd server
 npm install
 npm run dev
 ```
 The server starts on `http://localhost:5000`, automatically creates `server/data/krikbuzz.sqlite`, initializes all tables, seeds the `demo` match, and begins generating deliveries every 3 seconds.
 
-*(Optional)* Copy `server/.env.example` to `server/.env` if you want to add `GEMINI_API_KEY`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, or a custom `JWT_SECRET`.
+*(Optional)* Copy `server/.env.example` to `server/.env` to configure `GEMINI_API_KEY`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, or a custom `JWT_SECRET`.
 
 ### 2. Start the Frontend
-```bash
+```powershell
 cd client
 npm install
 npm run dev
@@ -90,19 +50,18 @@ Open `http://localhost:5173`.
 
 ---
 
-## Running Automated Tests & Load Test
+## Running Automated Tests & Load Test (Windows PowerShell)
 
-All backend tests run against an isolated in-memory SQLite database (`:memory:`):
-
-```bash
+```powershell
 cd server
 npm test
+npm run loadtest
 ```
 
-Run the **50-client simultaneous WebSocket load test**:
-```bash
-cd server
-npm run loadtest
+Frontend production build:
+```powershell
+cd client
+npm run build
 ```
 
 ---
@@ -112,6 +71,7 @@ npm run loadtest
 | Method | Endpoint | Auth | Description |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/health` | Public | Health check (`{ "status": "ok" }`) |
+| `GET` | `/api/health/db` | Public | Database connectivity & mode check (`{ "ok": true, "mode": "local" }`) |
 | `POST` | `/api/auth/signup` | Public | Register a new `fan` user |
 | `POST` | `/api/auth/login` | Public | Authenticate and receive JWT |
 | `GET` | `/api/auth/me` | Bearer | Get current user profile |
@@ -127,16 +87,15 @@ npm run loadtest
 
 ---
 
-## Deployment & Persistence Warning
+## Deployment (Render Free + Vercel Free)
 
-### Backend (Render)
+### Backend (Render Free)
 1. Push repository to GitHub.
-2. Create a Web Service on Render with Root Directory `server`, Build Command `npm install`, Start Command `npm start`.
-3. **IMPORTANT — Ephemeral Storage Warning**:
-   Render's **Free tier** uses an **ephemeral filesystem**. Any data written to `server/data/krikbuzz.sqlite` on a free Render instance **will be lost** whenever the service restarts, spins down due to inactivity, or redeploys.
-   - To persist SQLite data on Render, attach a **Render Persistent Disk** (available on paid plans) and set `DB_PATH=/var/data/krikbuzz.sqlite` (matching the disk mount path), or host the backend on a platform/VPS with a persistent volume.
+2. Create a Web Service on Render using `render.yaml` (Root Directory: `server`, Build Command: `npm install`, Start Command: `npm start`, Health Check: `/api/health`).
+3. Configure environment variables in Render: `DATABASE_MODE=local`, `JWT_SECRET` (auto-generated), `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `GEMINI_API_KEY` (optional), and `CLIENT_URL` (your Vercel URL).
+4. **Important Persistence Notice**: Render Free uses **ephemeral storage**, so `server/data/krikbuzz.sqlite` will **not** persist permanently across service restarts, spin-downs, or redeployments. On each restart, the server recreates `krikbuzz.sqlite` and resumes the live `demo` match automatically.
 
-### Frontend (Vercel)
+### Frontend (Vercel Free)
 1. Import the GitHub repository into Vercel with Root Directory `client`.
 2. Framework Preset: `Vite`, Build Command: `npm run build`, Output Directory: `dist`.
 3. Set `VITE_API_URL` and `VITE_SOCKET_URL` to your Render backend URL.

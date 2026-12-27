@@ -14,7 +14,7 @@ async function seedAdmin() {
   }
 
   const normalizedEmail = adminEmail.trim().toLowerCase();
-  const existing = User.findByEmail(normalizedEmail);
+  const existing = await User.findByEmail(normalizedEmail);
 
   if (existing) {
     if (existing.role !== 'admin') {
@@ -24,7 +24,7 @@ async function seedAdmin() {
   }
 
   const passwordHash = await bcrypt.hash(adminPassword, 10);
-  const admin = User.create({
+  const admin = await User.create({
     name: 'Match Admin',
     email: normalizedEmail,
     passwordHash,

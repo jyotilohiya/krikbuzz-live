@@ -9,6 +9,7 @@ const CLIENT_COUNT = 50;
 const BALLS_TO_BROADCAST = 5;
 
 async function runLoadTest() {
+  process.env.DATABASE_MODE = 'local';
   process.env.JWT_SECRET = 'loadtest_secret';
   initDB(':memory:');
   await ensureDemoMatch();

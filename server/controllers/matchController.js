@@ -10,16 +10,22 @@ const { calculateScoreboardFromBalls, formatOvers } = require('../utils/cricketU
 async function getMatches(req, res) {
   try {
     await ensureDemoMatch();
-    const matches = Match.findAll();
+    const matches = await Match.findAll();
 
-    const enriched = matches.map((m) => {
-      const scoreboard = calculateScoreboardFromBalls(m.matchId, m.cycleNumber, m.innings);
-      return {
-        ...m,
-        overs: formatOvers(m.legalBalls),
-        scoreboard,
-      };
-    });
+    const enriched = await Promise.all(
+      matches.map(async (m) => {
+        const scoreboard = await calculateScoreboardFromBalls(
+          m.matchId,
+          m.cycleNumber,
+          m.innings
+        );
+        return {
+          ...m,
+          overs: formatOvers(m.legalBalls),
+          scoreboard,
+        };
+      })
+    );
 
     return res.status(200).json({ matches: enriched });
   } catch (err) {
@@ -36,12 +42,12 @@ async function getMatchBalls(req, res) {
     const { id } = req.params;
     const since = Math.max(0, Number.parseInt(req.query.since, 10) || 0);
 
-    const match = Match.findByMatchId(id);
+    const match = await Match.findByMatchId(id);
     if (!match) {
       return res.status(404).json({ error: `Match "${id}" not found.` });
     }
 
-    const balls = Ball.findSince(id, since);
+    const balls = await Ball.findSince(id, since);
     return res.status(200).json({ balls });
   } catch (err) {
     return res.status(500).json({ error: 'Failed to fetch match deliveries.' });
